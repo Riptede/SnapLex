@@ -6,7 +6,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) try {
     WNDCLASSW cls{};
     cls.hInstance = instance;
     cls.lpfnWndProc = dispatch;
-    cls.lpszClassName = L"TrayTranslate.Frame";
+    cls.lpszClassName = L"SnapLex.Frame";
     cls.style = CS_DBLCLKS;
     RegisterClassW(&cls);
     auto window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, cls.lpszClassName, config::title,

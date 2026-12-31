@@ -1,1 +1,25 @@
-101 ICON "art/Slovo.ico"
+101 ICON "art/SnapLex.ico"
+
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "@PROJECT_NAME@\0"
+            VALUE "FileDescription", "@name@\0"
+            VALUE "InternalName", "@name@\0"
+            VALUE "OriginalFilename", "@name@.exe\0"
+            VALUE "FileVersion", "@PROJECT_VERSION@\0"
+            VALUE "ProductVersion", "@PROJECT_VERSION@\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

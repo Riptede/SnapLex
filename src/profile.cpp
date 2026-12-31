@@ -1,18 +1,35 @@
 #include "profile.h"
 #include <wincrypt.h>
 #include <dpapi.h>
-#include <shlobj.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <fstream>
 #include <algorithm>
+#include <shlobj.h>
+
+std::filesystem::path config::dataRoot() {
+    PWSTR base{};
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base)))
+        return {};
+    std::filesystem::path parent(base);
+    CoTaskMemFree(base);
+    auto path = parent / title;
+    // Reuse an existing installation in place. Never merge two profiles or copy keys.
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec) && !ec) {
+        auto previous = parent / L"Slovo";
+        if (std::filesystem::is_directory(previous, ec))
+            return previous;
+    }
+    return path;
+}
 
 namespace profile {
 namespace fs = std::filesystem;
 using namespace winrt::Windows::Data::Json;
 namespace {
 struct Guard {
-    HANDLE handle = CreateMutexW(nullptr, FALSE, L"Local\\TrayTranslate.History");
+    HANDLE handle = CreateMutexW(nullptr, FALSE, L"Local\\SnapLex.History");
     bool locked{};
     Guard() {
         if (handle) {
@@ -60,7 +77,8 @@ bool writeFile(const fs::path& file, std::wstring_view value) {
     DATA_BLOB raw{DWORD(value.size() * sizeof(wchar_t)),
                   reinterpret_cast<BYTE*>(const_cast<wchar_t*>(value.data()))};
     Blob out;
-    if (!CryptProtectData(&raw, L"Slovo", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out) ||
+    if (!CryptProtectData(&raw, config::title, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN,
+                          &out) ||
         out.cbData > 16 * 1024 * 1024)
         return false;
     fs::create_directories(file.parent_path());
@@ -89,13 +107,7 @@ std::vector<Row> rows(const fs::path& file) {
     return result;
 }
 } // namespace
-Store::Store() {
-    PWSTR path{};
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path))) {
-        root = fs::path(path) / L"Slovo";
-        CoTaskMemFree(path);
-    }
-}
+Store::Store() : root(config::dataRoot()) {}
 bool Account::valid(Engine e) const {
     auto visible = [](wchar_t c) { return c >= 33 && c <= 126; };
     if (id.empty() || id.size() > 254 || !std::all_of(id.begin(), id.end(), visible))

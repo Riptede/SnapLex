@@ -32,7 +32,7 @@ int wmain(int argc, wchar_t**) try {
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = example;
-    wc.lpszClassName = L"TrayTranslate.Example";
+    wc.lpszClassName = L"SnapLex.Example";
     RegisterClassW(&wc);
     HWND window = CreateWindowW(wc.lpszClassName, L"OCR sample", WS_POPUP | WS_VISIBLE, 80, 80, 400, 150,
                                 nullptr, nullptr, wc.hInstance, nullptr);

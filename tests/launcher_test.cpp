@@ -77,7 +77,8 @@ int main() try {
     auto auth = translate::laraAuth(lara, L"Wed, 21 Oct 2015 07:28:00 GMT");
     if (auth.path != L"/v2/auth" || auth.body != R"({"id":"test-key-id"})" ||
         auth.headers.find(L"Content-MD5: qWKXDVtQw7Zbi3mye5ORVg==") == std::wstring::npos ||
-        auth.headers.find(L"Authorization: Lara:" + testSignature(lara.key) + L"\r\n") == std::wstring::npos ||
+        auth.headers.find(L"Authorization: Lara:" + testSignature(lara.key) + L"\r\n") ==
+            std::wstring::npos ||
         auth.headers.find(lara.key) != std::wstring::npos)
         return 28;
     auto translation = translate::prepare(Engine::Lara, {}, text, lara, L"test-token");
@@ -142,6 +143,9 @@ int main() try {
         return 14;
     Gdiplus::Bitmap bitmap(Panel::W, Panel::H, PixelFormat32bppRGB);
     Painter p(bitmap);
+    if (std::wstring_view(config::title) != L"SnapLex" || p.width(config::title, 27, Weight::Bold) > 142 ||
+        p.width(config::title, 20, Weight::Bold) > 110)
+        return 42;
     for (auto page : {History, Detail, Providers, Neural}) {
         pane.page = page;
         for (auto e : profile::cloud) {
@@ -168,9 +172,42 @@ int main() try {
     }
     pane.page = Neural;
     pane.draw(p);
-    for (int i = 0; i < models::modelCount; i++)
-        if (pane.hit(760, 240 + i * 111) != ModelAction + i)
+    for (int i = 0; i < models::modelCount; i++) {
+        if (pane.hit(760, 240 + i * 111) != ModelAction + i ||
+            pane.hit(374, 267 + i * 111) != ModelInfo + i)
             return 31;
+        auto& m = models::catalog[i];
+        const auto& perf = m.estimates;
+        if (p.width(m.description, 14) > 188)
+            return 33;
+        for (auto t : {perf.workingMB, perf.phraseMs})
+            if (t.low <= 0 || t.high <= t.low || p.width(Panel::range(t, L" МБ"), 17, Weight::Medium) > 170)
+                return 34;
+        auto summary =
+            std::to_wstring(m.megabytes()) + L" МБ   ·   ОЗУ " + Panel::range(perf.workingMB, L" МБ");
+        if (p.width(summary, 13) > 188)
+            return 39;
+    }
+    auto validTargets = [&] {
+        for (auto [b, id] : pane.targets)
+            if (pane.hit(b.cx(), b.cy()) != id || b.x < 0 || b.y < 0 || b.right() > pane.W ||
+                b.bottom() > pane.H)
+                return false;
+        return true;
+    };
+    for (int i = 0; i < models::modelCount; ++i) {
+        pane.toggleModelInfo(i);
+        if (pane.expandedModel != i || !pane.targets.empty())
+            return 35;
+        pane.draw(p);
+        int cy = 228 + 85 * i;
+        if (!validTargets() || pane.hit(534, cy) != ModelInfo + i || pane.hit(760, cy) != ModelAction + i ||
+            pane.hit(760, cy + 68) != None)
+            return 36;
+    }
+    pane.toggleModelInfo(2);
+    if (pane.expandedModel != -1)
+        return 37;
     pane.installed = {models::Status::Installed, models::Status::Installed, models::Status::Absent};
     pane.downloading = 2;
     pane.local = true;
@@ -179,6 +216,23 @@ int main() try {
     if (pane.hit(635, 240) != ModelAction || pane.hit(784, 240) != ModelDelete ||
         pane.hit(637, 351) != ModelAction + 1 || pane.hit(760, 462) != CancelDownload)
         return 32;
+    for (int i = 0; i < models::modelCount; ++i) {
+        pane.toggleModelInfo(i);
+        pane.draw(p);
+        if (!validTargets() || pane.hit(635, 228) != ModelAction || pane.hit(784, 228) != ModelDelete ||
+            pane.hit(760, i == 2 ? 398 : 476) != CancelDownload || pane.active != models::Kind::Small ||
+            pane.downloading != 2)
+            return 38;
+    }
+    pane.downloading = -1;
+    pane.toggleModelInfo(0);
+    pane.draw(p);
+    if (!validTargets() || pane.hit(635, 228) != ModelAction || pane.hit(784, 228) != ModelDelete)
+        return 40;
+    pane.installed[0] = models::Status::Absent;
+    pane.draw(p);
+    if (!validTargets() || pane.hit(767, 140) != DisableMissing || pane.hit(760, 228) != ModelAction)
+        return 41;
     return 0;
 } catch (...) {
     return 20;

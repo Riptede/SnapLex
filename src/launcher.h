@@ -34,7 +34,8 @@ enum Id {
     ModelDelete = 34,
     CancelDownload = 38,
     DisableMissing = 39,
-    Row0 = 40
+    Row0 = 40,
+    ModelInfo = 50
 };
 struct Panel {
     static constexpr int W = 880, H = 574, side = 226, x = side + 32, w = W - x - 32, count = 4;
@@ -48,7 +49,13 @@ struct Panel {
     Engine provider = Engine::Memory;
     std::array<models::Status, models::modelCount> installed{};
     models::Kind active = models::Kind::None;
-    int downloading = -1;
+    int downloading = -1, expandedModel = -1;
+    void toggleModelInfo(int index) {
+        if (index < 0 || index >= models::modelCount)
+            return;
+        expandedModel = expandedModel == index ? -1 : index;
+        targets.clear();
+    }
     uint64_t received = 0;
     bool cancelling = false;
     profile::Routes routes;
@@ -104,7 +111,7 @@ struct Panel {
         p.fill({-166, 337, 380, 451}, 0x322398, 185, 45);
         p.fill({28, 414, 344, 331}, white, 160, 15);
         p.logo(24, 26, 38);
-        p.label(L"Слово", {73, 17, 142, 53}, 27, white, Weight::Bold);
+        p.label(config::title, {73, 17, 142, 53}, 27, white, Weight::Bold);
         p.flag(28, 88, true);
         p.label(L"EN", {54, 81, 34, 32}, 14, white, Weight::Medium);
         p.symbol(Symbol::Arrow, 100, 97, 0x9ef6e3, 18);
@@ -280,13 +287,11 @@ struct Panel {
                 memory ? (withEmail ? L"Сохранить почту" : L"Сохранить и включить") : L"Сохранить ключ",
                 true);
     }
-    void neural(Painter& p) {
+    void modelBanner(Painter& p) {
         using models::Status;
-        int occupied = 0;
         bool available = false, missing = local;
         for (int i = 0; i < models::modelCount; ++i) {
             if (installed[i] == Status::Installed) {
-                occupied += models::catalog[i].megabytes();
                 available = true;
                 if (active == models::catalog[i].kind)
                     missing = false;
@@ -309,53 +314,104 @@ struct Panel {
         p.label(note, {x + 56, 139, w - 65, 26}, 14, missing ? accent : local ? green : muted);
         if (missing)
             control(p, {x + w - 151, 120, 135, 40}, DisableMissing, Symbol::Power, L"Отключить");
-        for (int i = 0; i < models::modelCount; i++) {
-            const auto& model = models::catalog[i];
-            bool busy = downloading == i, ready = installed[i] == Status::Installed,
-                 chosen = ready && model.kind == active;
-            int y = 191 + i * 111;
-            Box box{x, y, w, 100};
-            p.fill(box, white, 16);
-            p.border(box, chosen ? 0x61c9b0 : busy ? 0xa69ef0 : 0xe1e5f0, 16, chosen ? 1.6f : 1);
-            constexpr Tint bg[] = {0xeeeaff, 0xe3f3ff, 0xffefdc}, fg[] = {0x6652d7, 0x257ac0, 0xb26916};
-            p.fill({x + 18, y + 25, 50, 50}, bg[i], 14);
-            p.symbol(Symbol::Chip, x + 43, y + 50, fg[i], 25);
-            int left = x + 84;
-            p.label(model.name, {left, y + 15, 201, 29}, 18, ink, Weight::Medium);
-            if (busy) {
-                auto total = model.bytes();
-                int pc = int(received * 100 / total);
-                auto msg = cancelling ? std::wstring(L"Отмена установки…")
-                                      : std::to_wstring(received / 1000000) + L" из " +
-                                            std::to_wstring(model.megabytes()) + L" МБ   ·   " +
-                                            std::to_wstring(pc) + L" %";
-                p.label(msg, {left, y + 43, 305, 23}, 14, muted);
-                p.fill({left, y + 73, 299, 6}, pale, 3);
-                if (pc)
-                    p.fill({left, y + 73, 299 * pc / 100, 6}, purple, 3);
-                if (!cancelling)
-                    control(p, {x + w - 160, y + 29, 139, 42}, CancelDownload, Symbol::Close, L"Отменить");
-                continue;
-            }
-            std::wstring size = std::to_wstring(model.megabytes()) + L" МБ";
+    }
+    static std::wstring range(models::Range t, const wchar_t* unit) {
+        return std::to_wstring(t.low) + L"–" + std::to_wstring(t.high) + unit;
+    }
+    static constexpr int modelTop = 191, modelGap = 11, fullHeader = 100, compactHeader = 74,
+                         detailsHeight = 78;
+    void stats(Painter& p, int y, const models::Model& model) {
+        Box grid{x + 16, y, w - 32, detailsHeight - 16};
+        p.fill(grid, 0xf4f5fd, 12);
+        int column = grid.w / 3;
+        auto stat = [&](int i, const wchar_t* label, const std::wstring& value) {
+            int left = grid.x + i * column;
+            if (i)
+                p.fill({left, y + 13, 1, grid.h - 26}, 0xdfe2f1);
+            p.label(label, {left, y + 5, column, 22}, 13, muted, Weight::Normal, true);
+            p.label(value, {left, y + 26, column, 28}, 17, i ? purple : ink, Weight::Medium, true);
+        };
+        stat(0, L"На диске", std::to_wstring(model.megabytes()) + L" МБ");
+        stat(1, L"ОЗУ при работе", range(model.estimates.workingMB, L" МБ"));
+        stat(2, L"Перевод фразы", range(model.estimates.phraseMs, L" мс"));
+    }
+    int modelRow(Painter& p, int i, int y) {
+        using models::Status;
+        const auto& model = models::catalog[i];
+        bool busy = downloading == i, ready = installed[i] == Status::Installed,
+             broken = installed[i] == Status::Incomplete;
+        bool chosen = ready && model.kind == active;
+        bool compact = expandedModel >= 0, open = expandedModel == i;
+        int header = compact ? compactHeader : fullHeader;
+        int cy = y + header / 2;
+        Box box{x, y, w, header + (open ? detailsHeight : 0)};
+        bool hot = button({x, y, ready ? 303 : 407, header}, ModelInfo + i);
+        p.fill(box, hot && !open ? 0xfafaff : white, 16);
+        p.border(box,
+                 open          ? 0x958beb
+                 : chosen      ? 0x61c9b0
+                 : hot || busy ? 0xb4adf6
+                               : 0xe1e5f0,
+                 16, chosen || open ? 1.5f : 1);
+        constexpr Tint bg[] = {0xeeeaff, 0xe3f3ff, 0xffefdc}, fg[] = {0x6652d7, 0x257ac0, 0xb26916};
+        int sideLen = compact ? 40 : 50;
+        p.fill({x + 17, cy - sideLen / 2, sideLen, sideLen}, bg[i], compact ? 12 : 14);
+        p.symbol(Symbol::Chip, x + 17 + sideLen / 2, cy, fg[i], compact ? 22 : 25);
+        int left = x + (compact ? 71 : 83);
+        int titleY = compact ? cy - 26 : y + 10;
+        p.label(model.name, {left, titleY, 190, 25}, compact ? 17 : 18, ink, Weight::Medium);
+        if (compact) {
+            Box b{x + 261, cy - 15, 30, 30};
+            if (hot || open)
+                p.fill(b, pale, 10);
+            p.symbol(open ? Symbol::Up : Symbol::Down, b.cx(), b.cy(), open || hot ? purple : muted, 17);
+        } else {
+            p.label(L"Подробнее", {left, y + 63, 85, 25}, 14, hot ? violet : purple, Weight::Medium);
+            p.symbol(Symbol::Down, left + 90, y + 76, hot ? violet : purple, 15);
+        }
+        if (busy) {
+            auto total = model.bytes();
+            int pc = int(received * 100 / total);
+            auto msg = cancelling ? std::wstring(L"Отмена установки…")
+                                  : std::to_wstring(received / 1000000) + L" из " +
+                                        std::to_wstring(model.megabytes()) + L" МБ   ·   " +
+                                        std::to_wstring(pc) + L" %";
+            p.label(msg, {left, compact ? cy - 3 : y + 36, compact ? 190 : 300, 22}, 13, muted);
+            int barX = compact ? x + 310 : left + 119, barW = compact ? 100 : 170;
+            p.fill({barX, cy + (compact ? -2 : 23), barW, 5}, pale, 3);
+            if (pc)
+                p.fill({barX, cy + (compact ? -2 : 23), barW * pc / 100, 5}, purple, 3);
+            if (!cancelling)
+                control(p, {x + w - 160, cy - 20, 139, 40}, CancelDownload, Symbol::Close, L"Отменить");
+        } else {
+            std::wstring summary = std::to_wstring(model.megabytes()) + L" МБ   ·   ";
+            if (open && !broken)
+                summary = model.description;
+            else if (ready)
+                summary += chosen ? L"Активна" : L"Установлена";
+            else if (broken)
+                summary += L"Неполная установка";
+            else if (compact)
+                summary += L"ОЗУ " + range(model.estimates.workingMB, L" МБ");
+            else
+                summary += model.description;
+            p.label(summary, {left, compact ? cy - 2 : y + 36, compact ? 188 : 313, 24}, compact ? 13 : 14,
+                    chosen   ? green
+                    : broken ? 0xad5539
+                             : muted);
             if (ready) {
-                p.label(size + (chosen ? L"   ·   Активна" : L"   ·   Установлена"),
-                        {left, y + 48, 210, 29}, 14, chosen ? green : muted, Weight::Medium);
-                control(p, {x + w - 279, y + 29, 142, 42}, ModelAction + i,
+                control(p, {x + w - 279, cy - 20, 142, 40}, ModelAction + i,
                         chosen ? Symbol::Power : Symbol::Check,
                         chosen  ? L"Отключить"
                         : local ? L"Выбрать"
                                 : L"Включить",
                         !chosen);
-                Box erase{x + w - 126, y + 29, 111, 42};
+                Box erase{x + w - 126, cy - 20, 111, 40};
                 auto color = button(erase, ModelDelete + i) ? 0xc53355 : muted;
                 p.symbol(Symbol::Trash, erase.x + 16, erase.cy(), color, 17);
-                p.label(L"Удалить", {erase.x + 31, erase.y, 79, 42}, 14, color, Weight::Medium);
+                p.label(L"Удалить", {erase.x + 31, erase.y, 79, 40}, 14, color, Weight::Medium);
             } else {
-                bool broken = installed[i] == Status::Incomplete;
-                p.label(size + L"   ·   " + (broken ? L"Неполная установка" : model.description),
-                        {left, y + 48, 315, 29}, 14, broken ? 0xad5539 : muted);
-                Box install{x + w - 174, y + 29, 153, 42};
+                Box install{x + w - 174, cy - 20, 153, 40};
                 if (downloading < 0)
                     control(p, install, ModelAction + i, Symbol::Download,
                             broken ? L"Восстановить" : L"Установить", true);
@@ -363,9 +419,23 @@ struct Panel {
                     p.label(L"Не установлена", install, 14, muted, Weight::Normal, true);
             }
         }
+        if (open)
+            stats(p, y + header, model);
+        return box.h;
+    }
+    void neural(Painter& p) {
+        modelBanner(p);
+        int y = modelTop, occupied = 0;
+        for (int i = 0; i < models::modelCount; i++) {
+            y += modelRow(p, i, y) + modelGap;
+            if (installed[i] == models::Status::Installed)
+                occupied += models::catalog[i].megabytes();
+        }
         p.label(L"На диске   ·   " + std::to_wstring(occupied) + L" МБ", {x + 3, 524, 210, 30}, 14, muted,
                 Weight::Medium);
-        p.label(L"INT8   ·   CPU   ·   Загрузка с Hugging Face", {x + 299, 524, 291, 30}, 14, muted);
+        constexpr auto source = L"Загрузка с Hugging Face";
+        int width = p.width(source, 14) + 4;
+        p.label(source, {x + w - width, 524, width, 30}, 14, muted);
     }
     void draw(Painter& p) {
         targets.clear();

@@ -3,10 +3,10 @@
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="TrayTranslate.Slovo" Publisher="CN=TrayTranslate" Version="0.5.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="SnapLex" Publisher="CN=SnapLex" Version="0.6.0.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Слово</DisplayName>
-    <PublisherDisplayName>TrayTranslate</PublisherDisplayName>
+    <DisplayName>SnapLex</DisplayName>
+    <PublisherDisplayName>SnapLex</PublisherDisplayName>
     <Logo>Assets\Store.png</Logo>
   </Properties>
   <Resources><Resource Language="ru-RU"/></Resources>
@@ -14,8 +14,8 @@
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
   </Dependencies>
   <Applications>
-    <Application Id="Slovo" Executable="Slovo.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Слово" Description="Перевод текста с экрана с английского на русский"
+    <Application Id="SnapLex" Executable="SnapLex.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="SnapLex" Description="Перевод текста с экрана с английского на русский"
          Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Icon.png" BackgroundColor="transparent" />
     </Application>
   </Applications>

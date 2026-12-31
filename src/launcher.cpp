@@ -7,9 +7,9 @@
 #include <thread>
 
 namespace launcher {
-constexpr auto clsName = L"TrayTranslate.Launcher";
+constexpr auto clsName = L"SnapLex.Launcher";
 HWND resident() {
-    return FindWindowW(L"TrayTranslate.Resident", config::title);
+    return FindWindowW(L"SnapLex.Resident", config::title);
 }
 std::wstring value(HWND field) {
     std::wstring s(GetWindowTextLengthW(field) + 1, L'\0');
@@ -223,6 +223,7 @@ struct App : Panel {
     }
     void selectPage(int id) {
         page = id;
+        expandedModel = -1;
         status.clear();
         hover = None;
         targets.clear();
@@ -328,6 +329,12 @@ struct App : Panel {
         if (id == None || closing)
             return;
         status.clear();
+        if (id >= ModelInfo && id < ModelInfo + models::modelCount && page == Neural) {
+            toggleModelInfo(id - ModelInfo);
+            hover = id;
+            invalidate();
+            return;
+        }
         if (id >= ModelAction && id < ModelAction + models::modelCount) {
             modelAction(id - ModelAction, false);
             return;
@@ -372,7 +379,7 @@ struct App : Panel {
                 if (downloading < 0)
                     DestroyWindow(hwnd);
             } else
-                warn(L"Переводчик в трее не запущен. Откройте Translator.exe.");
+                warn(L"Переводчик в трее не запущен. Откройте SnapLexTray.exe.");
             return;
         case History:
         case Back:
@@ -646,8 +653,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) try {
         SetForegroundWindow(other);
         return 0;
     }
-    if (!resident() && !config::start(L"Translator.exe")) {
-        MessageBoxW(nullptr, L"Не удалось запустить Translator.exe.", config::title, MB_ICONERROR);
+    if (!resident() && !config::start(L"SnapLexTray.exe")) {
+        MessageBoxW(nullptr, L"Не удалось запустить SnapLexTray.exe.", config::title, MB_ICONERROR);
         return 1;
     }
     winrt::init_apartment(winrt::apartment_type::single_threaded);
@@ -677,7 +684,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) try {
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == WM_KEYDOWN) {
             if (msg.wParam == VK_ESCAPE) {
-                app.act(app.page == Detail ? Back : Close);
+                if (app.page == Neural && app.expandedModel >= 0)
+                    app.act(ModelInfo + app.expandedModel);
+                else
+                    app.act(app.page == Detail ? Back : Close);
                 continue;
             }
             if (msg.wParam == VK_TAB) {

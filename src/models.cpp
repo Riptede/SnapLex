@@ -1,5 +1,4 @@
 #include "models.h"
-#include <shlobj.h>
 #include <bcrypt.h>
 #include <winhttp.h>
 #include <fstream>
@@ -14,7 +13,7 @@ void check(bool ok) {
             L"Не удалось загрузить модель. Проверьте подключение к huggingface.co и повторите установку."};
 }
 class Download {
-    Web session{WinHttpOpen(L"Slovo/0.5", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
+    Web session{WinHttpOpen(config::userAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
                 WinHttpCloseHandle};
     Web connection{nullptr, WinHttpCloseHandle};
 
@@ -91,13 +90,18 @@ bool removeFiles(const fs::path& dir, const Model& model) try {
         return false;
     if (!fs::exists(dir))
         return true;
-    for (auto& file : model.files) {
-        auto name = dir / file.name;
+    auto remove = [&](const wchar_t* file) {
+        auto name = dir / file;
         if (link(name))
             return false;
-        if (fs::exists(name) && (!fs::is_regular_file(name) || !DeleteFileW(name.c_str())))
+        return !fs::exists(name) || (fs::is_regular_file(name) && DeleteFileW(name.c_str()));
+    };
+    // Remove any leftover 0.5.2 files on uninstall so the folder can be reused.
+    if (!remove(L"usage-v1.bin") || !remove(L"usage-v1.tmp"))
+        return false;
+    for (auto& file : model.files)
+        if (!remove(file.name))
             return false;
-    }
     if (fs::is_empty(dir))
         return RemoveDirectoryW(dir.c_str()) != 0;
     return true;
@@ -106,12 +110,8 @@ bool removeFiles(const fs::path& dir, const Model& model) try {
 }
 } // namespace
 fs::path home() {
-    PWSTR base{};
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base)))
-        return {};
-    auto dir = fs::path(base) / L"Slovo" / L"models";
-    CoTaskMemFree(base);
-    return dir;
+    auto root = config::dataRoot();
+    return root.empty() ? root : root / L"models";
 }
 bool runtime() {
     auto dir = config::executable().parent_path() / L"opus";

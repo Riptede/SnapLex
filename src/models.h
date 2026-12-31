@@ -14,10 +14,17 @@ struct File {
     uint64_t size;
     const char* sha256;
 };
+struct Range {
+    int low, high;
+};
+struct Performance {
+    Range workingMB, phraseMs;
+};
 struct Model {
     Kind kind;
     const wchar_t *slug, *name, *description, *repo;
     std::span<const File> files;
+    Performance estimates;
     uint64_t bytes() const;
     int megabytes() const { return int((bytes() + 500000) / 1000000); }
 };

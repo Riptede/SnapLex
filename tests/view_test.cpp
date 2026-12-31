@@ -261,7 +261,7 @@ int wmain(int argc, wchar_t** argv) {
     WNDCLASSW cls{};
     cls.hInstance = GetModuleHandleW(nullptr);
     cls.lpfnWndProc = dispatch;
-    cls.lpszClassName = L"TrayTranslate.Offscreen";
+    cls.lpszClassName = L"SnapLex.Offscreen";
     RegisterClassW(&cls);
     auto window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, cls.lpszClassName, L"", WS_POPUP, 0,
                                   0, W, H, nullptr, nullptr, cls.hInstance, nullptr);

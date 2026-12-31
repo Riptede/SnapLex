@@ -7,9 +7,9 @@
 #include <memory>
 #include <delayimp.h>
 namespace {
-constexpr auto windowClass = L"TrayTranslate.Resident";
+constexpr auto windowClass = L"SnapLex.Resident";
 constexpr auto runKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr auto runValue = L"TrayTranslate";
+constexpr auto runValue = config::title;
 constexpr UINT callback = WM_APP + 10, done = WM_APP + 11;
 constexpr int captureId = 100, startId = 102, exitId = 103, consentId = 105;
 constexpr WORD defaultKey = MAKEWORD('Q', HOTKEYF_CONTROL | HOTKEYF_ALT);
@@ -61,7 +61,7 @@ bool notify(DWORD action) {
     icon.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     icon.hIcon = logo;
     icon.uCallbackMessage = callback;
-    wcscpy_s(icon.szTip, (std::wstring(L"Слово   •   ") + describe()).c_str());
+    wcscpy_s(icon.szTip, (std::wstring(config::title) + L"   •   " + describe()).c_str());
     return Shell_NotifyIconW(action, &icon) != FALSE;
 }
 void releaseWorker() {
@@ -87,15 +87,15 @@ void capture() {
             return;
         releaseWorker();
     }
-    auto path = config::executable().parent_path() / L"TranslatorView.exe";
+    auto path = config::executable().parent_path() / L"SnapLexView.exe";
     STARTUPINFOW start{sizeof start};
     PROCESS_INFORMATION pi{};
-    wchar_t probe[] = L"TranslatorView.exe --probe";
+    wchar_t probe[] = L"SnapLexView.exe --probe";
     if (!CreateProcessW(path.c_str(), flowTest ? probe : nullptr, nullptr, nullptr, FALSE, 0, nullptr,
                         nullptr, &start, &pi)) {
         if (flowTest)
             return;
-        warn(L"Не удалось открыть TranslatorView.exe. Проверьте, что оба файла лежат в одной папке.");
+        warn(L"Не удалось открыть SnapLexView.exe. Проверьте, что оба файла лежат в одной папке.");
         return;
     }
     CloseHandle(pi.hThread);
@@ -198,8 +198,8 @@ void activate(Item id) {
         break;
     case Item::Launcher:
         DestroyWindow(editor);
-        if (!config::start(L"Slovo.exe"))
-            warn(L"Не удалось запустить Slovo.exe.");
+        if (!config::start(L"SnapLex.exe"))
+            warn(L"Не удалось запустить SnapLex.exe.");
         break;
     case Item::Keys:
         updatePanel(Page::Keys);
@@ -331,15 +331,15 @@ void menu(Page page = Page::Main) {
     WNDCLASSW cls{};
     cls.hInstance = GetModuleHandleW(nullptr);
     cls.lpfnWndProc = settings;
-    cls.lpszClassName = L"TrayTranslate.Panel";
+    cls.lpszClassName = L"SnapLex.Panel";
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.style = CS_DROPSHADOW;
     RegisterClassW(&cls);
     GetCursorPos(&panelAt);
     drawing = std::make_unique<art::Runtime>();
     editor = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, cls.lpszClassName,
-                             L"Слово · Перевод с экрана", WS_POPUP | WS_CLIPCHILDREN, panelAt.x, panelAt.y,
-                             1, 1, nullptr, nullptr, cls.hInstance, nullptr);
+                             L"SnapLex · Перевод с экрана", WS_POPUP | WS_CLIPCHILDREN, panelAt.x,
+                             panelAt.y, 1, 1, nullptr, nullptr, cls.hInstance, nullptr);
     if (!editor) {
         drawing.reset();
         warn(L"Не удалось открыть меню.");
@@ -397,7 +397,7 @@ LRESULT CALLBACK procedure(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             break;
         case exitId:
-            if (auto launch = FindWindowW(L"TrayTranslate.Launcher", config::title))
+            if (auto launch = FindWindowW(L"SnapLex.Launcher", config::title))
                 PostMessageW(launch, WM_CLOSE, 0, 0);
             DestroyWindow(hwnd);
             break;
@@ -422,11 +422,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     flowTest = wcscmp(args, L"--test-flow") == 0;
     auto menuTest = wcscmp(args, L"--test-menu") == 0;
     testing = menuTest || flowTest || wcscmp(args, L"--test") == 0;
-    auto mutex = CreateMutexW(nullptr, FALSE,
-                              testing ? L"Local\\TrayTranslate.Test" : L"Local\\TrayTranslate.Resident");
+    auto mutex =
+        CreateMutexW(nullptr, FALSE, testing ? L"Local\\SnapLex.Test" : L"Local\\SnapLex.Resident");
     if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         if (mutex && !testing)
-            config::start(L"Slovo.exe");
+            config::start(L"SnapLex.exe");
         return 0;
     }
     recreated = RegisterWindowMessageW(L"TaskbarCreated");

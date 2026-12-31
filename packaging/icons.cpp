@@ -31,7 +31,7 @@ int wmain(int argc, wchar_t** argv) {
         return 2;
     constexpr int sizes[] = {16, 20, 24, 32, 40, 48, 64, 128, 256};
     std::vector<std::string> frames;
-    std::ofstream out(dir / L"Slovo.ico", std::ios::binary);
+    std::ofstream out(dir / L"SnapLex.ico", std::ios::binary);
     auto write = [&](uint32_t number, int bytes) {
         out.write(reinterpret_cast<const char*>(&number), bytes);
     };

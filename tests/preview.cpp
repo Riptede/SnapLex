@@ -64,23 +64,38 @@ int wmain(int argc, wchar_t** argv) {
             return 4;
     }
     ui.page = launcher::Neural;
-    ui.installed = {models::Status::Installed, models::Status::Installed, models::Status::Absent};
-    ui.local = true;
-    ui.active = models::Kind::Small;
-    ui.downloading = 2;
-    ui.received = 128000000;
-    {
+    auto modelPreview = [&](const std::wstring& name) {
         Bitmap screen(ui.W, ui.H, PixelFormat32bppRGB);
         {
             Painter p(screen);
             ui.draw(p);
         }
-        if (screen.Save((out / L"model-progress.png").c_str(), &png) != Ok)
-            return 7;
+        return screen.Save((out / name).c_str(), &png) == Ok;
+    };
+    for (int i = 0; i < models::modelCount; ++i) {
+        ui.toggleModelInfo(i);
+        if (!modelPreview(L"details-" + std::to_wstring(i) + L".png"))
+            return 8;
     }
+    ui.expandedModel = -1;
+    ui.installed = {models::Status::Installed, models::Status::Installed, models::Status::Absent};
+    ui.local = true;
+    ui.active = models::Kind::Small;
+    ui.downloading = 2;
+    ui.received = 128000000;
+    if (!modelPreview(L"model-progress.png"))
+        return 7;
+    ui.toggleModelInfo(2);
+    if (!modelPreview(L"details-progress.png"))
+        return 9;
+    ui.toggleModelInfo(2);
+    ui.downloading = -1;
+    ui.toggleModelInfo(0);
+    if (!modelPreview(L"details-ready.png"))
+        return 10;
+    ui.toggleModelInfo(0);
     ui.local = false;
     ui.active = models::Kind::None;
-    ui.downloading = -1;
     using profile::Engine;
     for (auto engine : {Engine::Cloudflare, Engine::Lara}) {
         ui.page = launcher::Providers;
@@ -106,7 +121,7 @@ int wmain(int argc, wchar_t** argv) {
         cards.panel = Panel::Translated;
         drawCard(p, cards, 904, 74);
     }
-    if (gallery.Save((out / L"Slovo-preview.png").c_str(), &png) != Ok)
+    if (gallery.Save((out / L"SnapLex-preview.png").c_str(), &png) != Ok)
         return 2;
     Bitmap compare(1410, 927, PixelFormat32bppRGB);
     {

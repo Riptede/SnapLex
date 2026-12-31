@@ -1,5 +1,5 @@
 #pragma once
-#include <windows.h>
+#include "config.h"
 #include <objidl.h>
 #include <gdiplus.h>
 #include <string>
@@ -347,7 +347,7 @@ class Painter {
         g.FillPath(&light, &b);
         restore(s);
         logo(19, (height - 30) / 2, 30);
-        label(L"Слово", {58, 0, 110, height}, 20, white, Weight::Bold);
+        label(config::title, {58, 0, 110, height}, 20, white, Weight::Bold);
     }
     void flag(int x, int y, bool english) {
         auto s = save();

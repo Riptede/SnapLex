@@ -315,7 +315,7 @@ std::wstring Session::run(const Pair& pair, const std::wstring& text,
         if (!account.valid(e))
             throw Error{L"Проверьте данные сервиса в разделе «Переводчики»."};
     }
-    Handle session(WinHttpOpen(L"Slovo/0.5", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
+    Handle session(WinHttpOpen(config::userAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0),
                    WinHttpCloseHandle);
     check(bool(session));
     check(WinHttpSetTimeouts(session.get(), 3000, 4000, 4000, 7000) != 0);

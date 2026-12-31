@@ -1,6 +1,6 @@
 # Prepare a CPU-only deployment. Build dependencies stay in .tools.
 $ErrorActionPreference='Stop'
-function Get-SlovoDependency([string]$Url, [string]$Path, [string]$Hash) {
+function Get-SnapLexDependency([string]$Url, [string]$Path, [string]$Hash) {
     if ((Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path).Hash -eq $Hash) { return }
     curl.exe -fsSL --retry 3 $Url -o "$Path.download"
     if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$Path.download").Hash -ne $Hash) {
@@ -9,11 +9,11 @@ function Get-SlovoDependency([string]$Url, [string]$Path, [string]$Hash) {
     Move-Item -LiteralPath "$Path.download" -Destination $Path -Force
 }
 New-Item -Type Directory -Force -Path '.tools','build\opus' | Out-Null
-# Only the runtime ships with Slovo. Model downloads are opt-in via the launcher.
-Get-SlovoDependency 'https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.0' '.tools\sp-src.tar.gz' '9970F0A0AFEE1648890293321665E5B2EFA04EAEC9F1671FCF8048F456F5BB86'
-Get-SlovoDependency 'https://codeload.github.com/OpenNMT/CTranslate2/tar.gz/refs/tags/v4.9.5' '.tools\ct2-src.tar.gz' '8A98D73FC887FFC41562CACC28B49607DF3450B66B9517A57AC0B22A625471E5'
+# Only the runtime ships with SnapLex. Model downloads are opt-in via the launcher.
+Get-SnapLexDependency 'https://codeload.github.com/google/sentencepiece/tar.gz/refs/tags/v0.2.0' '.tools\sp-src.tar.gz' '9970F0A0AFEE1648890293321665E5B2EFA04EAEC9F1671FCF8048F456F5BB86'
+Get-SnapLexDependency 'https://codeload.github.com/OpenNMT/CTranslate2/tar.gz/refs/tags/v4.9.5' '.tools\ct2-src.tar.gz' '8A98D73FC887FFC41562CACC28B49607DF3450B66B9517A57AC0B22A625471E5'
 $wheel='ctranslate2-4.9.5-cp312-cp312-win_amd64.whl'
-Get-SlovoDependency "https://files.pythonhosted.org/packages/43/41/6de68c7fa81a76d9807dd548d3fea8f62d42fe2158adbb3886e427ffd72a/$wheel" ".tools\$wheel" '606B3B1CFE5A7ED4C67C1075F1D1EE64E7D0FB4827B290DA855BD12941CEBA30'
+Get-SnapLexDependency "https://files.pythonhosted.org/packages/43/41/6de68c7fa81a76d9807dd548d3fea8f62d42fe2158adbb3886e427ffd72a/$wheel" ".tools\$wheel" '606B3B1CFE5A7ED4C67C1075F1D1EE64E7D0FB4827B290DA855BD12941CEBA30'
 $sp='.tools\sentencepiece-0.2.0'
 $ct='.tools\CTranslate2-4.9.5'
 if (!(Test-Path "$ct\include\ctranslate2\translator.h")) {

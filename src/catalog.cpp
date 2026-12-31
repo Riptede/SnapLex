@@ -26,14 +26,29 @@ constexpr File big[] = {
     {L"target.spm", 1017004, "22940E744B3A9FD166A04880938FB61F7DFA8BA4B5D2D3F6371A6C4BA8F3B019"},
     {L"model.bin", 242630403, "FBD24E6FDFA27FB69D4BBCE7968ECCEF693B7A6249EC09733269E96CF2D1A319"}};
 } // namespace
+// Approximate working memory (decimal MB) and phrase latency (ms) for CPU INT8.
 const std::array<Model, modelCount> catalog{
-    {{Kind::Small, L"opus-en-ru", L"OPUS-MT", L"Самая компактная",
-      L"sankity/opus-mt-en-ru-ct2-int8/resolve/f415671a45be9453962e7c03d64a9c4c837c41d3", small},
-     {Kind::Quick, L"quickmt-en-ru", L"QuickMT", L"185 млн параметров",
-      L"value-productions/quickmt-en-ru-int8/resolve/a3f196d17092dc1829c1e616ae63abf26eb11165", quick},
-     {Kind::Big, L"opus-big-en-zle", L"OPUS-MT Big", L"Расширенная версия OPUS",
+    {{Kind::Small,
+      L"opus-en-ru",
+      L"OPUS-MT",
+      L"Компактная модель",
+      L"sankity/opus-mt-en-ru-ct2-int8/resolve/f415671a45be9453962e7c03d64a9c4c837c41d3",
+      small,
+      {{100, 160}, {10, 150}}},
+     {Kind::Quick,
+      L"quickmt-en-ru",
+      L"QuickMT",
+      L"Быстрый перевод",
+      L"value-productions/quickmt-en-ru-int8/resolve/a3f196d17092dc1829c1e616ae63abf26eb11165",
+      quick,
+      {{230, 320}, {10, 150}}},
+     {Kind::Big,
+      L"opus-big-en-zle",
+      L"OPUS-MT Big",
+      L"Расширенная версия OPUS",
       L"NothingSoftware/opus-mt-tc-big-en-zle-ct2-int8/resolve/60e35c8d683875ff7ead041d6b9c2ef69237e4e7",
-      big}}};
+      big,
+      {{260, 370}, {20, 350}}}}};
 uint64_t Model::bytes() const {
     uint64_t total = 0;
     for (auto& f : files)
