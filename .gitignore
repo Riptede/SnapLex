@@ -1,0 +1,22 @@
+/.tools/
+/build*/
+/out/
+/dist/
+/.cache/
+__pycache__/
+*.user
+.vs/
+
+# Local credentials, model weights and user data
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+*.bin
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.dmp
